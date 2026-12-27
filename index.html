@@ -1,0 +1,50 @@
+    {
+        health -= damage;
+        if (health <= 0)
+        {
+            GameBootstrap.Bots.Remove(this);
+            Destroy(gameObject);
+        }
+    }
+}
+
+public class BattleZone : MonoBehaviour
+{
+    public float radius = 95f;
+    public float shrinkRate = .22f;
+    float damageTimer;
+
+    void Update()
+    {
+        radius = Mathf.Max(12f, radius - shrinkRate * Time.deltaTime);
+        transform.localScale = Vector3.one * (radius / 95f);
+        if (!GameBootstrap.Player) return;
+        Vector3 p = GameBootstrap.Player.position;
+        if (new Vector2(p.x, p.z).magnitude > radius)
+        {
+            damageTimer -= Time.deltaTime;
+            if (damageTimer <= 0)
+            {
+                GameBootstrap.PlayerController.TakeDamage(5f);
+                damageTimer = 1f;
+            }
+        }
+    }
+}
+
+public class GameHUD : MonoBehaviour
+{
+    void OnGUI()
+    {
+        var p = GameBootstrap.PlayerController;
+        if (!p) return;
+        GUI.color = Color.white;
+        GUI.Box(new Rect(12, 12, 250, 92), "PROJECT INDIAN CITY");
+        GUI.Label(new Rect(24, 42, 220, 22), "Health: " + Mathf.CeilToInt(p.health));
+        GUI.Label(new Rect(24, 64, 220, 22), "Enemies left: " + GameBootstrap.Bots.Count);
+        GUI.Label(new Rect(12, Screen.height - 72, 500, 22),
+            p.inVehicle ? "WASD: Drive | E: Exit vehicle" : "WASD: Move | Shift: Sprint | Space: Jump | Mouse: Look | Left Click: Shoot | E: Enter car");
+        if (p.health <= 0)
+            GUI.Box(new Rect(Screen.width/2 - 100, Screen.height/2 - 30, 200, 60), "YOU ARE DOWN");
+    }
+}
