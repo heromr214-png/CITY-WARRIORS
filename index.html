@@ -1,511 +1,156 @@
-using System.Collections.Generic;
-using UnityEngine;
-
-public class ProjectIndianCity : MonoBehaviour
-{
-    public static readonly List<BotAI> Bots = new List<BotAI>();
-    public static Transform Player;
-    public static PlayerController PlayerController;
-    public static SimpleVehicleController ActiveVehicle;
-    public static bool MatchStarted;
-
-    [Header("Lobby & Profile")]
-    public string playerName = "INDIAN_X2A";
-    public string playerUid = "UID-90482716";
-    public bool hasVBadge = true;
-    public bool hasProBadge = false;
-    public int gold = 12500;
-    public int diamonds = 420;
-
-    [Header("Arena")]
-    public int initialBots = 8;
-    public float arenaRadius = 95f;
-    public BattleZone battleZone;
-
-    void Awake()
-    {
-        MatchStarted = false;
-        SetupArena();
-        SpawnVehicle();
-        SpawnPlayer();
-        EnsureHUD();
-        SetCursorForLobby(true);
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Project Indian City — Preview</title>
+  <style>
+    body { margin: 0; background: #111; color: #fff; font-family: system-ui, sans-serif; overflow: hidden; }
+    #topbar {
+      position: fixed; top: 12px; left: 12px; right: 12px; display: flex; gap: 16px; align-items: center;
+      background: rgba(20, 24, 32, 0.85); padding: 10px 14px; border-radius: 8px; border: 1px solid #334;
     }
-
-    public void StartMatch()
-    {
-        if (MatchStarted) return;
-        MatchStarted = true;
-        SpawnBots(initialBots);
-        SetCursorForLobby(false);
+    .badge { background: #ffb703; color: #111; padding: 2px 8px; border-radius: 4px; font-weight: 700; font-size: 12px; }
+    #lobby {
+      position: fixed; inset: 0; display: grid; place-items: center; background: rgba(0,0,0,0.65);
     }
+    .card {
+      width: 340px; background: #1a1f2b; padding: 20px; border-radius: 12px; border: 1px solid #3a455c;
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    input[type="text"] { padding: 8px 10px; border-radius: 6px; border: 1px solid #445; background: #0f131a; color: #fff; }
+    button { padding: 10px; border: 0; border-radius: 8px; background: #ff7b00; color: #fff; font-weight: 700; cursor: pointer; }
+    #hud { position: fixed; top: 68px; left: 12px; background: rgba(0,0,0,0.65); padding: 10px 12px; border-radius: 8px; }
+    #help { position: fixed; bottom: 12px; left: 12px; background: rgba(0,0,0,0.65); padding: 8px 12px; border-radius: 8px; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <div id="topbar">
+    <strong id="uiName">INDIAN_X2A</strong>
+    <span id="uiBadge" class="badge">V-BADGE</span>
+    <span id="uiUid">UID-90482716</span>
+    <span id="uiWallet">Gold: 12500 | Diamonds: 420</span>
+  </div>
 
-    public void RestartMatch()
-    {
-        ClearBots();
+  <div id="hud" style="display:none;">
+    <div>Health: <span id="uiHp">100</span></div>
+    <div>Enemies left: <span id="uiBots">8</span></div>
+    <div>Mode: <span id="uiMode">On Foot</span></div>
+  </div>
 
-        if (battleZone)
-        {
-            battleZone.radius = arenaRadius;
-            battleZone.transform.localScale = Vector3.one;
+  <div id="lobby">
+    <div class="card">
+      <h3 style="margin:0;">PROJECT INDIAN CITY</h3>
+      <input id="nameInput" type="text" value="INDIAN_X2A" />
+      <label><input id="vBadgeInput" type="checkbox" checked /> Equip V-Badge</label>
+      <button id="startBtn">START MATCH</button>
+    </div>
+  </div>
+
+  <div id="help">WASD: Move/Drive | E: Enter/Exit Auto | Click: Shoot Bot</div>
+  <canvas id="c"></canvas>
+
+  <script>
+    const canvas = document.getElementById("c");
+    const ctx = canvas.getContext("2d");
+    const resize = () => { canvas.width = innerWidth; canvas.height = innerHeight; };
+    resize(); addEventListener("resize", resize);
+
+    let started = false, hp = 100, inCar = false, zoneR = 260;
+    const keys = {};
+    addEventListener("keydown", e => {
+      keys[e.key.toLowerCase()] = true;
+      if (started && e.key.toLowerCase() === "e") {
+        const d = Math.hypot(player.x - car.x, player.y - car.y);
+        if (!inCar && d < 60) inCar = true;
+        else if (inCar) { inCar = false; player.x = car.x + 36; player.y = car.y; }
+      }
+    });
+    addEventListener("keyup", e => keys[e.key.toLowerCase()] = false);
+
+    const player = { x: 0, y: 0, angle: 0 };
+    const car = { x: 90, y: 70, angle: 0, speed: 0 };
+    const bots = Array.from({ length: 8 }, (_, i) => {
+      const a = (i / 8) * Math.PI * 2;
+      return { x: Math.cos(a) * 190, y: Math.sin(a) * 190, hp: 100 };
+    });
+
+    canvas.addEventListener("click", e => {
+      if (!started || inCar) return;
+      const mx = e.clientX - canvas.width / 2;
+      const my = e.clientY - canvas.height / 2;
+      for (let i = bots.length - 1; i >= 0; i--) {
+        if (Math.hypot(bots[i].x - mx, bots[i].y - my) < 24) {
+          bots[i].hp -= 50;
+          if (bots[i].hp <= 0) bots.splice(i, 1);
+        }
+      }
+    });
+
+    document.getElementById("startBtn").onclick = () => {
+      document.getElementById("uiName").textContent = document.getElementById("nameInput").value || "PLAYER";
+      document.getElementById("uiBadge").style.display = document.getElementById("vBadgeInput").checked ? "inline-block" : "none";
+      document.getElementById("lobby").style.display = "none";
+      document.getElementById("hud").style.display = "block";
+      started = true;
+    };
+
+    function loop() {
+      ctx.fillStyle = "#18201c";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      ctx.save();
+      ctx.translate(canvas.width / 2, canvas.height / 2);
+
+      if (started) {
+        zoneR = Math.max(70, zoneR - 0.08);
+        if (inCar) {
+          const thr = (keys["w"] ? 1 : 0) - (keys["s"] ? 1 : 0);
+          const str = (keys["d"] ? 1 : 0) - (keys["a"] ? 1 : 0);
+          car.speed = car.speed * 0.96 + thr * 0.35;
+          car.angle += str * 0.045 * (car.speed >= 0 ? 1 : -1);
+          car.x += Math.cos(car.angle) * car.speed;
+          car.y += Math.sin(car.angle) * car.speed;
+          player.x = car.x; player.y = car.y;
+        } else {
+          const vx = (keys["d"] ? 1 : 0) - (keys["a"] ? 1 : 0);
+          const vy = (keys["s"] ? 1 : 0) - (keys["w"] ? 1 : 0);
+          player.x += vx * 3.5; player.y += vy * 3.5;
         }
 
-        if (PlayerController)
-        {
-            PlayerController.ExitVehicleInstant();
-            PlayerController.health = 100f;
-            Player.position = new Vector3(0f, 1.2f, 0f);
-            var rb = Player.GetComponent<Rigidbody>();
-            if (rb) rb.linearVelocity = Vector3.zero;
+        if (Math.hypot(player.x, player.y) > zoneR) hp = Math.max(0, hp - 0.08);
+
+        for (const b of bots) {
+          const dx = player.x - b.x, dy = player.y - b.y;
+          const dist = Math.hypot(dx, dy) || 1;
+          if (dist > 28) { b.x += (dx / dist) * 0.9; b.y += (dy / dist) * 0.9; }
         }
+      }
 
-        if (ActiveVehicle)
-        {
-            ActiveVehicle.transform.position = new Vector3(8f, 1.2f, 8f);
-            ActiveVehicle.transform.rotation = Quaternion.identity;
-            var vrb = ActiveVehicle.GetComponent<Rigidbody>();
-            if (vrb)
-            {
-                vrb.linearVelocity = Vector3.zero;
-                vrb.angularVelocity = Vector3.zero;
-            }
-        }
+      // Battle zone ring
+      ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(0, 0, zoneR, 0, Math.PI * 2); ctx.stroke();
 
-        gold += 250;
-        SpawnBots(initialBots);
-        SetCursorForLobby(false);
+      // Auto rickshaw
+      ctx.save(); ctx.translate(car.x, car.y); ctx.rotate(car.angle);
+      ctx.fillStyle = "#f4b400"; ctx.fillRect(-20, -12, 40, 24);
+      ctx.restore();
+
+      // Bots
+      ctx.fillStyle = "#ef4444";
+      for (const b of bots) { ctx.beginPath(); ctx.arc(b.x, b.y, 11, 0, Math.PI * 2); ctx.fill(); }
+
+      // Player
+      ctx.fillStyle = "#22c55e";
+      ctx.beginPath(); ctx.arc(player.x, player.y, 12, 0, Math.PI * 2); ctx.fill();
+
+      ctx.restore();
+
+      document.getElementById("uiHp").textContent = Math.ceil(hp);
+      document.getElementById("uiBots").textContent = bots.length;
+      document.getElementById("uiMode").textContent = inCar ? "Driving Auto" : "On Foot";
+      requestAnimationFrame(loop);
     }
-
-    void SetCursorForLobby(bool unlocked)
-    {
-        Cursor.lockState = unlocked ? CursorLockMode.None : CursorLockMode.Locked;
-        Cursor.visible = unlocked;
-    }
-
-    void SetupArena()
-    {
-        var ground = GameObject.Find("CityGround");
-        if (!ground)
-        {
-            ground = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            ground.name = "CityGround";
-            ground.transform.position = Vector3.zero;
-            ground.transform.localScale = new Vector3(arenaRadius * 2f, 0.5f, arenaRadius * 2f);
-        }
-
-        if (!battleZone)
-        {
-            var zoneObj = new GameObject("BattleZone");
-            battleZone = zoneObj.AddComponent<BattleZone>();
-            battleZone.initialRadius = arenaRadius;
-            battleZone.radius = arenaRadius;
-        }
-    }
-
-    void SpawnVehicle()
-    {
-        var carObj = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        carObj.name = "AutoRickshaw_Prototype";
-        carObj.transform.position = new Vector3(8f, 1.2f, 8f);
-        carObj.transform.localScale = new Vector3(2.2f, 1.4f, 4.2f);
-
-        var renderer = carObj.GetComponent<Renderer>();
-        if (renderer) renderer.material.color = new Color(0.95f, 0.72f, 0.12f);
-
-        ActiveVehicle = carObj.AddComponent<SimpleVehicleController>();
-    }
-
-    void SpawnPlayer()
-    {
-        var playerObj = GameObject.FindWithTag("Player");
-        if (!playerObj)
-        {
-            playerObj = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-            playerObj.name = "Player";
-            playerObj.tag = "Player";
-            playerObj.transform.position = new Vector3(0f, 1.2f, 0f);
-        }
-
-        Player = playerObj.transform;
-        PlayerController = playerObj.GetComponent<PlayerController>();
-        if (!PlayerController)
-            PlayerController = playerObj.AddComponent<PlayerController>();
-    }
-
-    void ClearBots()
-    {
-        for (int i = Bots.Count - 1; i >= 0; i--)
-        {
-            if (Bots[i]) Destroy(Bots[i].gameObject);
-        }
-        Bots.Clear();
-    }
-
-    void SpawnBots(int count)
-    {
-        ClearBots();
-        for (int i = 0; i < count; i++)
-        {
-            var botObj = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-            botObj.name = $"Bot_{i + 1}";
-
-            float angle = (i / (float)Mathf.Max(1, count)) * Mathf.PI * 2f;
-            float dist = Random.Range(18f, arenaRadius * 0.6f);
-            botObj.transform.position = new Vector3(
-                Mathf.Cos(angle) * dist,
-                1.2f,
-                Mathf.Sin(angle) * dist
-            );
-
-            var renderer = botObj.GetComponent<Renderer>();
-            if (renderer) renderer.material.color = new Color(0.85f, 0.2f, 0.2f);
-
-            var bot = botObj.AddComponent<BotAI>();
-            Bots.Add(bot);
-        }
-    }
-
-    void EnsureHUD()
-    {
-        if (!FindObjectOfType<GameHUD>())
-        {
-            var hudObj = new GameObject("GameHUD");
-            var hud = hudObj.AddComponent<GameHUD>();
-            hud.bootstrap = this;
-        }
-    }
-}
-
-public class PlayerController : MonoBehaviour
-{
-    public float health = 100f;
-    public float moveSpeed = 7.5f;
-    public float sprintMultiplier = 1.45f;
-    public float jumpForce = 6.2f;
-    public float mouseSensitivity = 2.2f;
-    public bool inVehicle;
-
-    Rigidbody rb;
-    float yaw;
-    float pitch;
-    Camera cam;
-
-    void Awake()
-    {
-        rb = GetComponent<Rigidbody>();
-        if (!rb) rb = gameObject.AddComponent<Rigidbody>();
-        rb.freezeRotation = true;
-
-        cam = Camera.main;
-        AttachCameraToFoot();
-    }
-
-    void AttachCameraToFoot()
-    {
-        if (!cam) return;
-        cam.transform.SetParent(transform);
-        cam.transform.localPosition = new Vector3(0f, 1.35f, 0f);
-        cam.transform.localRotation = Quaternion.identity;
-    }
-
-    void Update()
-    {
-        if (!ProjectIndianCity.MatchStarted || health <= 0f) return;
-
-        if (Input.GetKeyDown(KeyCode.E))
-            ToggleVehicle();
-
-        if (!inVehicle)
-        {
-            HandleLook();
-            HandleJump();
-            HandleShoot();
-        }
-    }
-
-    void FixedUpdate()
-    {
-        if (!ProjectIndianCity.MatchStarted || health <= 0f || inVehicle) return;
-
-        float h = Input.GetAxisRaw("Horizontal");
-        float v = Input.GetAxisRaw("Vertical");
-        float speed = moveSpeed * (Input.GetKey(KeyCode.LeftShift) ? sprintMultiplier : 1f);
-
-        Vector3 move = (transform.right * h + transform.forward * v).normalized * speed;
-        Vector3 vel = rb.linearVelocity;
-        rb.linearVelocity = new Vector3(move.x, vel.y, move.z);
-    }
-
-    void HandleLook()
-    {
-        yaw += Input.GetAxis("Mouse X") * mouseSensitivity;
-        pitch = Mathf.Clamp(pitch - Input.GetAxis("Mouse Y") * mouseSensitivity, -75f, 75f);
-
-        transform.rotation = Quaternion.Euler(0f, yaw, 0f);
-        if (cam) cam.transform.localRotation = Quaternion.Euler(pitch, 0f, 0f);
-    }
-
-    void HandleJump()
-    {
-        if (Input.GetKeyDown(KeyCode.Space) && Mathf.Abs(rb.linearVelocity.y) < 0.05f)
-            rb.AddForce(Vector3.up * jumpForce, ForceMode.Impulse);
-    }
-
-    void HandleShoot()
-    {
-        if (!Input.GetMouseButtonDown(0) || !cam) return;
-
-        if (Physics.Raycast(cam.transform.position, cam.transform.forward, out RaycastHit hit, 130f))
-        {
-            var bot = hit.collider.GetComponentInParent<BotAI>();
-            if (bot) bot.TakeDamage(25f);
-        }
-    }
-
-    void ToggleVehicle()
-    {
-        var car = ProjectIndianCity.ActiveVehicle;
-        if (!car) return;
-
-        if (!inVehicle)
-        {
-            float dist = Vector3.Distance(transform.position, car.transform.position);
-            if (dist > 6.5f) return;
-
-            inVehicle = true;
-            rb.isKinematic = true;
-            car.SetDriver(this, cam);
-        }
-        else
-        {
-            ExitVehicleInstant();
-        }
-    }
-
-    public void ExitVehicleInstant()
-    {
-        if (!inVehicle) return;
-
-        var car = ProjectIndianCity.ActiveVehicle;
-        inVehicle = false;
-        rb.isKinematic = false;
-
-        if (car)
-        {
-            car.ClearDriver();
-            transform.position = car.transform.position + car.transform.right * 2.6f + Vector3.up * 0.8f;
-        }
-        AttachCameraToFoot();
-    }
-
-    public void TakeDamage(float damage)
-    {
-        health = Mathf.Max(0f, health - damage);
-        if (health <= 0f)
-        {
-            Cursor.lockState = CursorLockMode.None;
-            Cursor.visible = true;
-        }
-    }
-}
-
-public class SimpleVehicleController : MonoBehaviour
-{
-    public float motorForce = 28f;
-    public float turnSpeed = 95f;
-    public float maxSpeed = 24f;
-    public float brakeDrag = 3.5f;
-
-    Rigidbody rb;
-    PlayerController driver;
-    Camera driverCam;
-
-    void Awake()
-    {
-        rb = GetComponent<Rigidbody>();
-        if (!rb) rb = gameObject.AddComponent<Rigidbody>();
-        rb.mass = 950f;
-        rb.linearDamping = 0.4f;
-        rb.angularDamping = 2.2f;
-        rb.constraints = RigidbodyConstraints.FreezeRotationX | RigidbodyConstraints.FreezeRotationZ;
-    }
-
-    public void SetDriver(PlayerController player, Camera cam)
-    {
-        driver = player;
-        driverCam = cam;
-        if (driverCam)
-        {
-            driverCam.transform.SetParent(transform);
-            driverCam.transform.localPosition = new Vector3(0f, 2.3f, -5.2f);
-            driverCam.transform.localRotation = Quaternion.Euler(12f, 0f, 0f);
-        }
-    }
-
-    public void ClearDriver()
-    {
-        driver = null;
-        driverCam = null;
-    }
-
-    void FixedUpdate()
-    {
-        if (!driver || !ProjectIndianCity.MatchStarted)
-        {
-            rb.linearVelocity = Vector3.Lerp(rb.linearVelocity, new Vector3(0f, rb.linearVelocity.y, 0f), Time.fixedDeltaTime * brakeDrag);
-            return;
-        }
-
-        float throttle = Input.GetAxisRaw("Vertical");
-        float steer = Input.GetAxisRaw("Horizontal");
-
-        Vector3 forwardFlat = new Vector3(transform.forward.x, 0f, transform.forward.z).normalized;
-        rb.AddForce(forwardFlat * throttle * motorForce, ForceMode.Acceleration);
-
-        Vector3 flatVel = new Vector3(rb.linearVelocity.x, 0f, rb.linearVelocity.z);
-        if (flatVel.magnitude > maxSpeed)
-        {
-            Vector3 clamped = flatVel.normalized * maxSpeed;
-            rb.linearVelocity = new Vector3(clamped.x, rb.linearVelocity.y, clamped.z);
-        }
-
-        float reverseFactor = throttle < -0.05f ? -1f : 1f;
-        if (flatVel.magnitude > 0.35f || Mathf.Abs(throttle) > 0.05f)
-        {
-            transform.Rotate(Vector3.up * steer * turnSpeed * reverseFactor * Time.fixedDeltaTime, Space.World);
-        }
-
-        driver.transform.position = transform.position + Vector3.up * 0.6f;
-    }
-}
-
-public class BotAI : MonoBehaviour
-{
-    public float health = 100f;
-    public float moveSpeed = 3.6f;
-
-    void Update()
-    {
-        if (!ProjectIndianCity.MatchStarted || !ProjectIndianCity.Player || ProjectIndianCity.PlayerController.health <= 0f)
-            return;
-
-        Vector3 toPlayer = ProjectIndianCity.Player.position - transform.position;
-        toPlayer.y = 0f;
-        if (toPlayer.sqrMagnitude > 4f)
-        {
-            transform.position += toPlayer.normalized * moveSpeed * Time.deltaTime;
-            transform.rotation = Quaternion.LookRotation(toPlayer);
-        }
-    }
-
-    public void TakeDamage(float damage)
-    {
-        health -= damage;
-        if (health <= 0f)
-        {
-            ProjectIndianCity.Bots.Remove(this);
-            Destroy(gameObject);
-        }
-    }
-}
-
-public class BattleZone : MonoBehaviour
-{
-    public float initialRadius = 95f;
-    public float radius = 95f;
-    public float minRadius = 12f;
-    public float shrinkRate = 0.22f;
-    public float damagePerTick = 5f;
-    public float tickInterval = 1f;
-
-    float damageTimer;
-
-    void Update()
-    {
-        if (!ProjectIndianCity.MatchStarted) return;
-
-        radius = Mathf.Max(minRadius, radius - shrinkRate * Time.deltaTime);
-
-        float scaleFactor = radius / Mathf.Max(0.01f, initialRadius);
-        transform.localScale = new Vector3(scaleFactor, transform.localScale.y, scaleFactor);
-
-        var player = ProjectIndianCity.Player;
-        var playerController = ProjectIndianCity.PlayerController;
-        if (!player || !playerController || playerController.health <= 0f) return;
-
-        Vector2 playerXZ = new Vector2(player.position.x, player.position.z);
-        Vector2 zoneXZ = new Vector2(transform.position.x, transform.position.z);
-
-        if (Vector2.Distance(playerXZ, zoneXZ) > radius)
-        {
-            damageTimer -= Time.deltaTime;
-            if (damageTimer <= 0f)
-            {
-                playerController.TakeDamage(damagePerTick);
-                damageTimer = tickInterval;
-            }
-        }
-        else
-        {
-            damageTimer = 0f;
-        }
-    }
-}
-
-public class GameHUD : MonoBehaviour
-{
-    public ProjectIndianCity bootstrap;
-
-    void OnGUI()
-    {
-        if (!bootstrap) bootstrap = FindObjectOfType<ProjectIndianCity>();
-        var p = ProjectIndianCity.PlayerController;
-        if (!bootstrap || !p) return;
-
-        // Top Profile / Currency Strip (Lobby + In-Game)
-        string badges = (bootstrap.hasVBadge ? "[V-BADGE] " : "") + (bootstrap.hasProBadge ? "[PRO]" : "");
-        GUI.Box(new Rect(12, 12, 430, 56), "");
-        GUI.Label(new Rect(22, 18, 280, 22), $"{bootstrap.playerName}  {badges}");
-        GUI.Label(new Rect(22, 40, 400, 22), $"{bootstrap.playerUid}   |   Gold: {bootstrap.gold}   |   Diamonds: {bootstrap.diamonds}");
-
-        if (!ProjectIndianCity.MatchStarted)
-        {
-            float w = 360f, h = 230f;
-            float x = (Screen.width - w) * 0.5f;
-            float y = (Screen.height - h) * 0.5f;
-
-            GUI.Box(new Rect(x, y, w, h), "PROJECT INDIAN CITY — LOBBY");
-            bootstrap.playerName = GUI.TextField(new Rect(x + 24, y + 42, w - 48, 26), bootstrap.playerName);
-            bootstrap.hasVBadge = GUI.Toggle(new Rect(x + 24, y + 78, 150, 24), bootstrap.hasVBadge, "Equip V-Badge");
-            bootstrap.hasProBadge = GUI.Toggle(new Rect(x + 185, y + 78, 150, 24), bootstrap.hasProBadge, "Equip Pro Badge");
-
-            if (GUI.Button(new Rect(x + 24, y + 125, w - 48, 44), "START MATCH"))
-                bootstrap.StartMatch();
-
-            GUI.Label(new Rect(x + 24, y + 182, w - 48, 30), "Auto Rickshaw spawned at (8, 8). Press E near it to drive.");
-            return;
-        }
-
-        // In-Game Status
-        GUI.Box(new Rect(12, 76, 250, 74), "MATCH STATUS");
-        GUI.Label(new Rect(24, 102, 220, 22), "Health: " + Mathf.CeilToInt(p.health));
-        GUI.Label(new Rect(24, 124, 220, 22), "Enemies left: " + ProjectIndianCity.Bots.Count);
-
-        GUI.Label(
-            new Rect(12, Screen.height - 42, 740, 26),
-            p.inVehicle
-                ? "WASD: Drive Auto | E: Exit vehicle"
-                : "WASD: Move | Shift: Sprint | Space: Jump | Mouse: Look | Left Click: Shoot | E: Enter Auto"
-        );
-
-        if (p.health <= 0f)
-        {
-            float bw = 240f, bh = 110f;
-            float bx = (Screen.width - bw) * 0.5f;
-            float by = (Screen.height - bh) * 0.5f;
-            GUI.Box(new Rect(bx, by, bw, bh), "YOU ARE DOWN");
-            if (GUI.Button(new Rect(bx + 30, by + 48, bw - 60, 38), "RESPAWN (+250 Gold)"))
-                bootstrap.RestartMatch();
-        }
-    }
-}
+    loop();
+  </script>
+</body>
+</html>
